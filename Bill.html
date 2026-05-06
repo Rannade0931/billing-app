@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Rannade Billing</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#111;
+color:white;
+}
+
+/* PAGE */
+.page{display:none;padding:15px;}
+.active{display:block;animation:fade .4s;}
+
+@keyframes fade{
+from{opacity:0;}
+to{opacity:1;}
+}
+
+/* BUTTON */
+button{
+padding:10px;
+border:none;
+border-radius:20px;
+background:gold;
+width:100%;
+margin-top:10px;
+}
+
+/* BACK */
+.backBtn{
+background:#333;
+color:white;
+margin-bottom:10px;
+}
+
+/* LOGIN */
+.login-box{
+max-width:400px;
+margin:100px auto;
+background:#1a1a1a;
+padding:20px;
+border-radius:10px;
+}
+
+input{
+width:100%;
+padding:10px;
+margin:5px 0;
+}
+
+/* TABLE */
+table{
+width:100%;
+border-collapse:collapse;
+}
+th,td{
+border:1px solid #444;
+padding:8px;
+text-align:center;
+}
+th{background:gold;color:black;}
+
+/* INVOICE DESIGN */
+.invoice-box{
+background:white;
+color:black;
+padding:20px;
+border-radius:10px;
+}
+
+/* HEADER */
+.inv-header{
+display:flex;
+justify-content:space-between;
+border-bottom:2px solid black;
+}
+
+.inv-header img{width:70px;}
+
+.inv-details{
+display:flex;
+justify-content:space-between;
+margin-top:10px;
+}
+
+/* TOTAL */
+.total{
+text-align:right;
+font-size:18px;
+font-weight:bold;
+}
+
+/* STATUS */
+.status{
+font-weight:bold;
+color:green;
+}
+
+/* QR */
+.qr-center{
+display:flex;
+justify-content:center;
+align-items:center;
+height:60vh;
+}
+
+/* THANK */
+.thank{
+text-align:center;
+margin-top:100px;
+}
+
+/* FOOTER */
+.footer{
+text-align:center;
+font-size:12px;
+margin-top:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="page active">
+<div class="login-box">
+<h2>Login</h2>
+<input id="email">
+<input id="pass" type="password">
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<!-- BILLING -->
+<div id="billing" class="page">
+<button class="backBtn" onclick="goBack()">⬅ Back</button>
+
+<h2>Billing</h2>
+<input id="name" placeholder="Customer Name">
+
+<table>
+<tr><th>Select</th><th>Item</th><th>Price</th><th>Qty</th><th>Total</th></tr>
+<tbody id="items"></tbody>
+</table>
+
+<h3>Total: ₹ <span id="total">0</span></h3>
+<button onclick="submitBill()">Submit</button>
+</div>
+
+<!-- LOADING -->
+<div id="loading" class="page">
+<h2 style="text-align:center;">Loading...</h2>
+</div>
+
+<!-- INVOICE -->
+<div id="invoice" class="page">
+<button class="backBtn" onclick="goBack()">⬅ Back</button>
+
+<div class="invoice-box" id="billBox">
+
+<div class="inv-header">
+<img src="logo.png">
+<h2>Rannade Aashram</h2>
+</div>
+
+<div class="inv-details">
+<div>
+<p><b>Customer:</b> <span id="custName"></span></p>
+</div>
+<div>
+<p><b>Bill:</b> <span id="billNo"></span></p>
+<p><b>Date:</b> <span id="date"></span></p>
+</div>
+</div>
+
+<table id="billTable">
+<tr>
+<th>Item</th><th>Qty</th><th>Rate</th><th>Total</th>
+</tr>
+</table>
+
+<div class="total">
+Total: ₹ <span id="finalTotal"></span>
+</div>
+
+<div class="status" id="payStatus">
+Status: UNPAID
+</div>
+
+<div class="footer">
+© 2026 All Rights Reserved
+</div>
+
+</div>
+
+<button onclick="printBill()">Print</button>
+<button onclick="generatePDF()">PDF</button>
+<button onclick="openPayment()">Payment</button>
+
+</div>
+
+<!-- PAYMENT -->
+<div id="payment" class="page">
+<button class="backBtn" onclick="goBack()">⬅ Back</button>
+
+<h2>Select Payment</h2>
+
+<button onclick="cashPay()">Cash</button>
+<button onclick="onlinePay()">Online</button>
+
+<div id="qr" class="qr-center"></div>
+<button id="doneBtn" style="display:none;" onclick="donePay()">Done</button>
+</div>
+
+<!-- THANK -->
+<div id="thank" class="page">
+<div class="thank">
+<h1>✅ Thank You <br> Your Payment SuccesssFully Done <br> Aap Ka Din Subh Ho</h1>
+<button onclick="backInvoice()">Back</button>
+</div>
+</div>
+
+<script>
+
+// NAV
+let history=[];
+function switchPage(id){
+let c=document.querySelector(".active");
+if(c && c.id!=="login") history.push(c.id);
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+function goBack(){
+if(history.length){
+let p=history.pop();
+switchPage(p);
+}
+}
+
+// LOGIN
+function login(){
+if(email.value==="mrbapudata@gmail.com" && pass.value==="DataEntry0931@"){
+switchPage("billing");
+}
+}
+
+// ITEMS
+let itemList=[
+"Top nana mota","Bakadiya","Bhat no jaro","Chiba","Patla","Doll",
+"Khamni","Velan","Chamcha","Doyo","Bhatiyu","Glass","Bawol","Jug",
+"Kamdal","Tavitho","Choki moti","Choki nani","Tavo","Dish",
+"Vatka","Steel dish","Thermos cha no","Gayno","Gesna chula","Table"
+];
+
+itemList.forEach(i=>{
+items.innerHTML+=`
+<tr>
+<td><input type="checkbox" class="c"></td>
+<td>${i}</td>
+<td><input class="p" value="0"></td>
+<td><input class="q" value="0"></td>
+<td class="t">0</td>
+</tr>`;
+});
+
+// CALC
+document.addEventListener("input",()=>{
+let t=0;
+document.querySelectorAll("#items tr").forEach(r=>{
+if(r.querySelector(".c").checked){
+let val=r.querySelector(".p").value*r.querySelector(".q").value;
+r.querySelector(".t").innerText=val;
+t+=Number(val);
+}
+});
+total.innerText=t;
+});
+
+// SUBMIT
+function submitBill(){
+switchPage("loading");
+
+setTimeout(()=>{
+billTable.innerHTML=`<tr>
+<th>Item</th><th>Qty</th><th>Rate</th><th>Total</th>
+</tr>`;
+
+document.querySelectorAll("#items tr").forEach(r=>{
+if(r.querySelector(".c").checked){
+billTable.innerHTML+=`
+<tr>
+<td>${r.children[1].innerText}</td>
+<td>${r.querySelector(".q").value}</td>
+<td>${r.querySelector(".p").value}</td>
+<td>${r.querySelector(".t").innerText}</td>
+</tr>`;
+}
+});
+
+custName.innerText=name.value;
+billNo.innerText="BILL-"+Math.floor(Math.random()*1000);
+date.innerText=new Date().toLocaleDateString();
+finalTotal.innerText=total.innerText;
+
+switchPage("invoice");
+
+},1000);
+}
+
+// PAYMENT
+let paymentStatus="UNPAID";
+
+function cashPay(){
+paymentStatus="PAID";
+payStatus.innerText="Status: PAID";
+switchPage("thank");
+}
+
+function onlinePay(){
+qr.innerHTML="";
+new QRCode(qr,"upi://pay?pa=yourupi@upi&am="+total.innerText);
+doneBtn.style.display="block";
+}
+
+function donePay(){
+paymentStatus="PAID";
+payStatus.innerText="Status: PAID";
+switchPage("thank");
+}
+
+function backInvoice(){
+switchPage("invoice");
+}
+
+// PRINT
+function printBill(){
+window.print();
+}
+
+// PDF
+function generatePDF(){
+let doc=new jspdf.jsPDF();
+doc.text("Rannade Aashram",10,10);
+doc.text("Total: ₹ "+total.innerText,10,20);
+doc.text("Status: "+paymentStatus,10,30);
+doc.save("bill.pdf");
+}
+
+// PAYMENT PAGE
+function openPayment(){
+switchPage("payment");
+}
+
+</script>
+
+</body>
+</html>
